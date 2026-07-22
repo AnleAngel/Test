@@ -2,23 +2,25 @@
 
 端到端语音对话：浏览器录音 → 本地 STT（Qwen3-ASR）→ DeepSeek LLM → 本地 TTS（GPT-SoVITS）→ 浏览器播放。
 
-> **设计目标**：除 Python 解释器（仅主后端需要系统 Python）外，所有项目文件 + 模型权重 + TTS 解释器 + 依赖**全部打包在内**。把 `G:\Newproject` 拷到任意目录 → `install.bat` 建 venv → `start_all.bat` 直接可用，**无需修改任何路径**。
+> **设计目标**：仓库只含代码与脚本（< 1 MB），模型权重与外部依赖由用户在本地准备。克隆后只需编辑 `config.yaml` 填两个路径 + `pip install` 主后端依赖 + 自备 TTS portable Python，即可运行。
 
 ---
 
 ## 目录结构
 
 ```
-G:\Newproject\                                     整体可打包迁移（~14 GB 含 .venv）
+G:\Newproject\                                     仓库本体（< 1 MB）
 ├── start_all.bat · stop_all.bat · install.bat
 ├── requirements.txt
-├── config.example.yaml                            拷贝为 config.yaml 后即可使用
+├── config.example.yaml                            拷贝为 config.yaml 后填两个路径
 ├── .env.example                                   拷贝为 .env 后填 DEEPSEEK_API_KEY
 ├── README.md
+├── .gitignore                                     models/、logs/、config.yaml 等不进 git
 │
 ├── app/                                           主 FastAPI 后端（系统 Python 3.12+ → .venv）
 │   ├── main.py · orchestrator.py · config.py
 │   ├── stt_server.py · llm_client.py · tts_client.py · audio_utils.py
+│   └── history_store.py                           对话记忆 JSON 持久化
 │
 ├── tts_service/                                   GPT-SoVITS 子服务 wrapper
 │   ├── server.py · cli.py · model_registry.py
@@ -29,28 +31,16 @@ G:\Newproject\                                     整体可打包迁移（~14 G
 │   ├── index.html · css/style.css
 │   └── js/recorder.js · js/app.js
 │
-├── scripts/
-│   ├── run_all.py                                 一键启动编排器
-│   ├── resolve_paths.py                           .bat 调用，输出 KEY=VALUE
-│   └── check_encoding.py                          .bat 文件 CRLF+BOM 自检
-│
-├── models/                                        ★ 所有模型权重与依赖
-│   ├── Qwen3-ASR-0.6B/                            1.8 GB   STT 模型（safetensors）
-│   └── gpt-sovits/                                ~10.5 GB TTS 子项目（过滤后）
-│       ├── runtime/                               6.5 GB   portable Python 3.9 + 全部依赖
-│       ├── GPT_SoVITS/                            3.4 GB   Python 包（含 BERT/Hubert/G2PW 等模型权重）
-│       ├── GPT_weights_v2/                        444 MB   仅 伊薇特 e5/e10/e15
-│       ├── SoVITS_weights_v2/                     324 MB   仅 伊薇特 e4/e8/e12/e16
-│       ├── logs/伊薇特/                           38 MB    参考音频 + 转写 + bert/cnhubert 缓存
-│       ├── tools/                                 <1 MB    my_utils.py + i18n（推理要用）
-│       ├── ffmpeg.exe · ffprobe.exe               167 MB   TTS 子进程调用
-│       └── weight.json · api.py · api_v2.py       父项目脚本
-│
-├── .venv/                                         install.bat 自动创建（~1.4 GB），首次运行后存在
-└── logs/                                          运行时自动创建
-    ├── tts.log / backend.log / *.pid              运行时日志
-    └── history/                                  对话记忆 JSON 文件（M-D_HH-MM-SS_<rand4>.json）
+└── scripts/
+    ├── run_all.py                                 一键启动编排器
+    ├── resolve_paths.py                           .bat 调用，输出 KEY=VALUE
+    └── check_encoding.py                          .bat 文件 CRLF+BOM 自检
 ```
+
+> **模型与依赖不在仓库内**，由用户在本地准备：
+> - Qwen3-ASR 模型（safetensors）—— 用户从 HuggingFace / ModelScope 下载到本地任意目录
+> - GPT-SoVITS 父项目（含 TTS portable Python、pretrained_models、模型权重）—— 用户在本地任意目录部署
+> - `config.yaml` 用 `${var}` 占位符集中配置路径，**全部不写绝对路径**，迁移时无需改
 
 ---
 
@@ -59,9 +49,12 @@ G:\Newproject\                                     整体可打包迁移（~14 G
 | 项 | 路径 / 来源 | 在哪配置 |
 | --- | --- | --- |
 | 系统 Python（主后端） | Python 3.12+ | `PATH` 中 `python`（install.bat 自动检测） |
+| Qwen3-ASR 模型 | 用户本地任意目录 | `config.yaml` → `qwen_asr_model_path` |
+| GPT-SoVITS 父项目 | 用户本地任意目录 | `config.yaml` → `gpt_sovits_project_root` |
+| TTS portable Python | `${gpt_sovits_project_root}/runtime/python.exe` | `config.yaml` → `tts_python` |
 | DeepSeek API Key | `https://api.deepseek.com` | `.env` → `DEEPSEEK_API_KEY` |
 
-其余（Qwen3-ASR 模型、GPT-SoVITS 父项目、TTS portable Python、ffmpeg）**全部已打包在 `models/` 下**，`config.yaml` 用 `${__root__}/models/...` 相对路径引用，迁移后无需修改。
+默认 `config.example.yaml` 使用 `${__root__}/models/...` 占位符；用户克隆后可自由修改为任意绝对路径。
 
 ---
 
@@ -201,7 +194,7 @@ grep -i "^x-" /tmp/headers.txt
 | --- | --- | --- |
 | `qwen_asr_model_path` | `${__root__}/models/Qwen3-ASR-0.6B` | Qwen3-ASR 模型目录 |
 | `gpt_sovits_project_root` | `${__root__}/models/gpt-sovits` | GPT-SoVITS 子项目根（含 `GPT_SoVITS/`、`GPT_weights_v2/`、`SoVITS_weights_v2/`、`logs/`、`runtime/`） |
-| `tts_python` | `${gpt_sovits_project_root}/runtime/python.exe` | TTS 子服务使用的 Python 解释器（已打包在 `models/gpt-sovits/runtime/`） |
+| `tts_python` | `${gpt_sovits_project_root}/runtime/python.exe` | TTS 子服务使用的 Python 解释器 |
 | `backend_python` | 空 → 自动选 `.venv` 或系统 python | 主后端 Python |
 | `backend_host` / `backend_port` | `127.0.0.1` / `8000` | 主后端监听 |
 | `tts_host` / `tts_port` | `127.0.0.1` / `9881` | TTS 子服务监听 |
@@ -229,14 +222,15 @@ grep -i "^x-" /tmp/headers.txt
 
 ## 打包迁移步骤
 
-把 `G:\Newproject` 整个目录拷贝到新机器（**`models/` 子目录是核心，必须完整拷贝，约 12.4 GB**）：
+把 `G:\Newproject` 整个目录拷贝到新机器后：
 
-1. 确认新机器有 **Python 3.12+**，并加入 `PATH`（主后端 venv 要用；TTS 用项目自带的 portable Python 3.9，无需另装）
-2. 拷贝后**首次运行** `install.bat`（创建 `.venv` + pip install 主后端依赖；不会触碰 `models/gpt-sovits/runtime/`）
-3. 编辑 `.env`：`DEEPSEEK_API_KEY=sk-xxx`（`config.yaml` 已用 `${__root__}/models/...` 相对路径，**无需修改**）
-4. 双击 `start_all.bat`
-
-> `config.yaml` 中的 `qwen_asr_model_path` 和 `gpt_sovits_project_root` 都基于 `${__root__}` 解析，所以即使把项目放到 `D:\demo\Newproject` 也照样能用。
+1. **准备 Qwen3-ASR 模型**：从 [HuggingFace](https://huggingface.co/Qwen/Qwen3-ASR-0.6B) 或 ModelScope 下载到本地任意目录
+2. **准备 GPT-SoVITS 父项目**：参考 [GPT-SoVITS 项目](https://github.com/RVC-Boss/GPT-SoVITS)，把 `GPT_SoVITS/` 代码包、`GPT_weights_v2/`、`SoVITS_weights_v2/`、`logs/` 与其 `pretrained_models/`、`runtime/python.exe` 部署到本地任意目录
+3. **配置 `config.yaml`**：编辑 `qwen_asr_model_path` / `gpt_sovits_project_root` 指向步骤 1 / 2 的实际位置（绝对路径或 `${__root__}/...` 相对路径均可）
+4. 确认新机器有 **Python 3.12+**，加入 `PATH`（主后端 venv 要用）
+5. 首次运行 `install.bat`（创建 `.venv` + pip install 主后端依赖）
+6. 编辑 `.env`：`DEEPSEEK_API_KEY=sk-xxx`
+7. 双击 `start_all.bat`
 
 ---
 

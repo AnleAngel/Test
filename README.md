@@ -236,9 +236,15 @@ grep -i "^x-" /tmp/headers.txt
 
 ## 故障排查
 
-- **TTS 启动失败**：检查 `logs\tts.log` 与 `config.yaml` 中 `gpt_sovits_project_root`、`tts_python` 是否存在
-- **STT 报错 `qwen_asr_model_path not found`**：检查 `config.yaml` 路径与 `qwen_asr_model_path`
-- **LLM 报错 `DEEPSEEK_API_KEY 未配置`**：检查 `.env`
+- **`start_all.bat` 报 `[run_all] 找不到 TTS 解释器: ...runtime\python.exe`**：脚本找不到 GPT-SoVITS 自带的 portable Python。检查 `config.yaml` 中 `gpt_sovits_project_root` 是否指向 GPT-SoVITS 父项目根（含 `GPT_SoVITS/`、`GPT_weights_v2/`、`SoVITS_weights_v2/`、`logs/`、`runtime/python.exe` 的目录），并确认该目录下 `runtime\python.exe` 实际存在。例如 `G:\GPTSOVITS\GPT-SoVITS\GPT-SoVITS-v3lora-20250228\...`。`tts_python` 字段默认从 `gpt_sovits_project_root` 推导，无需手填；如需自定义可直接覆盖。
+- **STT 报错 `qwen_asr_model_path not found`**：`config.yaml` 的 `qwen_asr_model_path` 指向的目录必须包含 `config.json`、`model.safetensors`、`tokenizer_config.json` 等 Qwen3-ASR 权重文件。常见错误：路径填成 GPT-SoVITS 父目录、或少写一层 `checkpoints/`。
+- **TTS 启动失败 / `tts.log` 报 `TTS failed: ...`**：先看 `logs\tts.log` 末尾的具体错误。常见 3 种：
+  - `G2PWModel_1.1.zip 404` → `gpt_sovits_project_root` 不对，TTS 子进程找不到本地 G2PWModel。
+  - `detect() got an unexpected keyword argument 'low_memory'` → `fast-langdetect` 升级到 1.x 与 `split-lang 2.0.6` 不兼容。本项目已在 `tts_service\_shim_fast_langdetect.py` 注入兼容补丁；确认 `tts_service\server.py` 顶部有 `import _shim_fast_langdetect`。
+  - `UnicodeEncodeError: 'latin-1' codec can't encode characters` → TTS 响应 header 含中文（默认 speaker `伊薇特`），`starlette.responses.Response` 把 header value 用 latin-1 编码会爆。`tts_service\server.py` 已对 `X-Speaker` 做 percent-encode；浏览器侧无需解码。
+- **LLM 报错 `DEEPSEEK_API_KEY 未配置`**：`.env` 里仍是占位符 `***`，把 `DEEPSEEK_API_KEY=***` 改成真值；下次 `/chat` 请求自动重读，**无需重启后端**。
+- **LLM 回答不跟随 `llm_system_prompt`**：提示词**确实在发**（`logs\backend.log` 的 `LLM request` 行会 dump 完整 messages）。常见原因——提示词用了 `***...***` 等 markdown 强调符号被 LLM 当格式化剥离；或用了"喜欢"而非"必须"导致弱约束；或对话历史里有旧的"我叫小助"风格回答把 LLM 锚定了。**改完 yaml 后必须重启后端**（`stop_all.bat` → `start_all.bat`），`_CONFIG` 不热加载。
+- **网页 UI 看不到新建/切换按钮**：浏览器缓存了旧 `index.html`。`Ctrl+Shift+R` 硬刷新，或 DevTools → Network → Disable cache 勾上。本项目已用 `NoCacheStaticFiles` 子类强制 `Cache-Control: no-store`，但**已在内存里的旧页面不会自动重载**。
 - **浏览器没声音**：检查浏览器自动播放策略（首次点击页面后再点按钮）；查看控制台
 - **CUDA OOM**：在 `config.yaml` 中减小 `asr_max_batch_size`；或改 `device: cpu`
 - **CORS**：TTS 已开启 `CORSMiddleware(allow_origins=["*"])`，仅本地开发

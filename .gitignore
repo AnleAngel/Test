@@ -1,0 +1,25 @@
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+
+logs/
+*.log
+*.pid
+
+config.yaml
+.env
+.env.local
+
+static/uploads/
+tmp/
+
+# Project model weights (downloaded separately; see README for paths)
+models/
+
+# Stale empty placeholders from earlier layout experiments
+GPT_SoVITS/
+runtime/

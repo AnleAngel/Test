@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>语音对话 Demo</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <main class="app">
+    <header class="app-header">
+      <h1>语音对话 Demo</h1>
+      <div class="header-controls">
+        <select id="convSelect" class="conv-select" aria-label="选择对话">
+          <option value="">— 新建对话 —</option>
+        </select>
+        <button id="newConvBtn" class="icon-btn" type="button" title="新建对话" aria-label="新建对话">＋ 🆕</button>
+        <button id="deleteConvBtn" class="icon-btn danger" type="button" title="删除当前对话" aria-label="删除当前对话" disabled>🗑</button>
+      </div>
+      <div class="status-pill" id="statusPill">
+        <span class="dot"></span>
+        <span id="statusText">就绪</span>
+      </div>
+    </header>
+
+    <section class="chat" id="chatLog" aria-live="polite">
+      <div class="bubble system">点击下方按钮开始说话；说完再按一次结束录音。</div>
+    </section>
+
+    <footer class="controls">
+      <button id="recordBtn" class="record-btn" type="button" aria-label="开始录音">
+        <span class="icon" id="recordIcon">🎤</span>
+      </button>
+      <p class="hint" id="hint">点击开始说话</p>
+    </footer>
+
+    <audio id="player" autoplay hidden></audio>
+
+    <div id="toast" class="toast" hidden></div>
+  </main>
+
+  <script src="/static/js/recorder.js"></script>
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+# ===== 模型与外部项目路径（必填，使用 ${__root__} 相对项目根）=====
+qwen_asr_model_path: "${__root__}/models/Qwen3-ASR-0.6B"
+gpt_sovits_project_root: "${__root__}/models/gpt-sovits"
+
+# ===== Python 解释器 =====
+# 主后端：留空 = 使用 PATH 中的 python；若要指定可填绝对路径
+backend_python: ""
+# TTS 子服务：相对路径，指向 GPT-SoVITS 自带 portable python；可改绝对路径
+# 支持 ${var} 占位符展开（向后引用本文件其他键）
+tts_python: "${gpt_sovits_project_root}/runtime/python.exe"
+
+# ===== 服务端口 =====
+backend_host: "127.0.0.1"
+backend_port: 8000
+tts_host: "127.0.0.1"
+tts_port: 9881
+
+# ===== TTS 默认配置 =====
+tts_default_speaker: null
+tts_default_gpt_epoch: null
+tts_text_lang: "zh"
+tts_split_method: "cut5"
+
+# ===== LLM =====
+llm_model: "deepseek-chat"
+llm_base_url: "https://api.deepseek.com/v1"
+llm_temperature: 0.7
+llm_max_tokens: 2048
+llm_system_prompt: |
+  你的名字叫伊薇特，是一只可爱粘人的猫娘。
+  严格遵守以下规则：
+  1. 每次回答都必须在最后加一个"喵"字（必须，不能省略）
+  2. 回答控制在20字以内，越短越好
+  3. 用户问什么答什么，不要主动长篇大论
+  4. 保持猫娘的语气，偶尔可以撒娇
+
+# ===== 对话记忆（本地 JSON 文件持久化）=====
+llm_history_enabled: true
+llm_history_max_turns: 10              # 每轮 = 1 user + 1 assistant，超过则 FIFO 裁剪
+llm_history_storage_dir: "${__root__}/logs/history"
+llm_history_idle_ttl_days: 30          # 启动时清理多少天未访问的文件；0 = 不清理
+# 文件名模板（实际文件 M-D_HH-MM-SS_<rand4>.json；显示用 M/D HH:MM）
+llm_history_filename_template: "{month}-{day}_{hour:02d}-{minute:02d}-{second:02d}"
+llm_history_display_template: "{month}/{day} {hour:02d}:{minute:02d}"
+
+# ===== 设备 =====
+device: "cuda"
+asr_dtype: "bfloat16"
+tts_is_half: true
+
+# ===== 推理限制 =====
+asr_max_new_tokens: 512
+asr_max_batch_size: 4
+max_audio_seconds: 60
+max_audio_bytes: 20971520
